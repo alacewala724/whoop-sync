@@ -1,0 +1,10 @@
+{
+  "name": "whoop-sync",
+  "version": "1.0.0",
+  "description": "Pulls WHOOP data into a Notion Daily Log and serves a small MCP endpoint for Claude",
+  "main": "server.js",
+  "type": "module",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
