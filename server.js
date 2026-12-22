@@ -73,7 +73,7 @@ export function sync(days = SYNC_DAYS) {
 async function syncIfStale() {
   if (!(await isConnected())) return;
   const s = await readState();
-  if (!s.lastSync || Date.now() - new Date(s.lastSync).getTime() > EVERY_MIN * 60_000) await sync();
+  if (!s.lastSync || Date.now() - new Date(s.lastSync).getTime() > Math.max(30, EVERY_MIN - 30) * 60_000) await sync(); // 30 min slack so a wake-up every EVERY_MIN always syncs
 }
 
 // ---- MCP (streamable HTTP, stateless, JSON responses) ----
