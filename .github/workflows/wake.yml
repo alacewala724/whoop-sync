@@ -1,0 +1,23 @@
+name: Wake whoop-sync
+
+# Railway's Free plan puts the service to sleep when idle. Loading its page
+# every 3 hours wakes it, and on start it syncs the latest WHOOP days to Notion.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the service
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 https://whoop-sync-production-9cb6bea0.up.railway.app/health; then exit 0; fi
+            sleep 20
+          done
+          exit 1
