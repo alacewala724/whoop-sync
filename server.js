@@ -17,11 +17,21 @@ const STATE_FILE = path.join(path.dirname(process.env.TOKEN_FILE || './tokens.js
 const required = ['WHOOP_CLIENT_ID', 'WHOOP_CLIENT_SECRET', 'WHOOP_REDIRECT_URI', 'NOTION_TOKEN', 'NOTION_DATABASE_ID', 'ADMIN_KEY'];
 const missing = required.filter((k) => !process.env[k]);
 if (missing.length) console.warn('Missing variables:', missing.join(', '));
-if ((process.env.ADMIN_KEY || '').length < 24) console.warn('ADMIN_KEY should be at least 24 characters.');
+// Keys are compared after trimming spaces, quotes and <> so a stray space or bracket doesn't lock you out.
+const cleanKey = (k) => String(k || '').trim().replace(/^[<"'\s]+|[>"'\s]+$/g, '');
+const ADMIN = cleanKey(process.env.ADMIN_KEY);
+const MIN_KEY = 12;
+if (ADMIN.length < MIN_KEY) console.warn(`ADMIN_KEY should be at least ${MIN_KEY} characters.`);
 
 function keyOk(k) {
-  const a = Buffer.from(String(k || '')), b = Buffer.from(String(process.env.ADMIN_KEY || ''));
-  return b.length >= 24 && a.length === b.length && crypto.timingSafeEqual(a, b);
+  const a = Buffer.from(cleanKey(k)), b = Buffer.from(ADMIN);
+  return b.length >= MIN_KEY && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function keyForm(msg) {
+  return page(`<h2>Connect WHOOP</h2>${msg ? `<p style="color:#b00">${msg}</p>` : ''}
+<form method="GET" action="/connect"><p>Paste your ADMIN_KEY from Railway:</p>
+<input name="key" type="password" autocomplete="off" style="width:100%;font-size:16px;padding:8px" autofocus>
+<p><button type="submit" style="font-size:16px;padding:8px 16px">Continue to WHOOP</button></p></form>`);
 }
 async function readState() { try { return JSON.parse(await fs.readFile(STATE_FILE, 'utf8')); } catch { return {}; } }
 async function writeState(s) { await fs.mkdir(path.dirname(STATE_FILE), { recursive: true }); await fs.writeFile(STATE_FILE, JSON.stringify(s)); }
@@ -126,10 +136,11 @@ export const server = http.createServer(async (req, res) => {
     if (u.pathname === '/health') return send(res, 200, { ok: true });
     if (u.pathname === '/') {
       const s = await readState();
-      return send(res, 200, page(`<h2>whoop-sync</h2><p>WHOOP connected: <b>${(await isConnected()) ? 'yes' : 'no'}</b></p><p>Last sync: ${s.lastSync || 'never'}</p>`), 'text/html');
+      return send(res, 200, page(`<h2>whoop-sync</h2><p>WHOOP connected: <b>${(await isConnected()) ? 'yes' : 'no'}</b></p><p>Last sync: ${s.lastSync || 'never'}</p><p>Admin key: ${ADMIN.length >= MIN_KEY ? 'set' : (ADMIN ? 'too short (needs 12+ characters)' : 'missing')}</p><p><a href="/connect">Connect WHOOP</a></p>`), 'text/html');
     }
     if (u.pathname === '/connect') {
-      if (!keyOk(u.searchParams.get('key'))) return send(res, 401, page('Wrong or missing key.'), 'text/html');
+      const given = u.searchParams.get('key');
+      if (!keyOk(given)) return send(res, given ? 401 : 200, keyForm(given ? "That key didn't match the ADMIN_KEY in Railway. Try copying it again." : ''), 'text/html');
       const state = crypto.randomBytes(12).toString('hex');
       states.set(state, Date.now() + 10 * 60_000);
       res.writeHead(302, { Location: authUrl(state) }); return res.end();
@@ -147,7 +158,8 @@ export const server = http.createServer(async (req, res) => {
       return send(res, 200, await sync(clamp(u.searchParams.get('days'), 1, 730, SYNC_DAYS)));
     }
     if (parts[0] === 'mcp') {
-      if (!keyOk(parts[1])) return send(res, 401, { error: 'unauthorized' });
+      let pk = parts[1]; try { pk = decodeURIComponent(pk || ''); } catch {}
+      if (!keyOk(pk)) return send(res, 401, { error: 'unauthorized' });
       if (req.method === 'GET') { res.writeHead(405, { Allow: 'POST' }); return res.end(); }
       if (req.method === 'DELETE') { res.writeHead(200); return res.end(); }
       if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
