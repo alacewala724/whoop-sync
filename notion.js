@@ -45,7 +45,7 @@ function whoopProps(r) {
   const p = {
     'Recovery %': num(r.recovery), 'HRV (ms)': num(r.hrv), 'RHR (bpm)': num(r.rhr), Strain: num(r.strain),
     'Asleep (h)': num(r.asleep), 'Sleep perf %': num(r.sleepPerf), 'Sleep consistency %': num(r.sleepConsistency),
-    'Burned (kcal)': num(r.burned), Lifts: num(r.lifts), 'Workout min': num(r.workoutMin), 'Zone 2 min': num(r.zone2Min),
+    'Burned (kcal)': num(r.burned), Lifts: num(r.lifts), 'Workout min': num(r.workoutMin), 'Zone 2 min': num(r.zone2Min), 'Zone 3+ min': num(r.zone3Min),
     'Sleep onset': txt(r.sleepOnset), Workouts: txt(r.workouts.join(', ')),
   };
   if (r.steps != null) p.Steps = num(r.steps);

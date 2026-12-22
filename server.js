@@ -10,6 +10,7 @@ import { upsertDays } from './notion.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const EVERY_MIN = Number(process.env.SYNC_EVERY_MIN || 180);
+const BACKFILL_VERSION = 2; // 2: adds Zone 3+ min
 const SYNC_DAYS = Number(process.env.SYNC_DAYS || 4);
 const TZ = process.env.TZ_FALLBACK || '-05:00';
 const STATE_FILE = path.join(path.dirname(process.env.TOKEN_FILE || './tokens.json'), 'whoop-sync-state.json');
@@ -73,6 +74,12 @@ export function sync(days = SYNC_DAYS) {
 async function syncIfStale() {
   if (!(await isConnected())) return;
   const s = await readState();
+  // One-time full backfill when a new column is added (bump BACKFILL_VERSION to rerun).
+  if ((s.backfillVersion || 0) < BACKFILL_VERSION) {
+    const r = await sync(730);
+    if (r && r.ok !== false) await writeState({ ...(await readState()), backfillVersion: BACKFILL_VERSION });
+    return;
+  }
   if (!s.lastSync || Date.now() - new Date(s.lastSync).getTime() > Math.max(30, EVERY_MIN - 30) * 60_000) await sync(); // 30 min slack so a wake-up every EVERY_MIN always syncs
 }
 

@@ -29,7 +29,7 @@ export function buildDays({ cycles, recoveries, sleeps, workouts }, fallbackTz =
       : ymd(new Date(local(c.start, tz, fallbackTz).getTime() + 6 * MS_H));
     cycleDay.push({ start: new Date(c.start), end: c.end ? new Date(c.end) : null, day });
 
-    const row = days.get(day) || { day, lifts: 0, workoutMin: 0, zone2Min: 0, workouts: [] };
+    const row = days.get(day) || { day, lifts: 0, workoutMin: 0, zone2Min: 0, zone3Min: 0, workouts: [] };
     const cs = c.score || {};
     if (cs.strain != null) row.strain = r2(cs.strain);
     if (cs.kilojoule != null) row.burned = Math.round(cs.kilojoule / 4.184);
@@ -60,6 +60,8 @@ export function buildDays({ cycles, recoveries, sleeps, workouts }, fallbackTz =
     const min = Math.round((new Date(w.end) - ws) / 60_000);
     row.workoutMin += min;
     row.zone2Min += Math.round((w.score?.zone_durations?.zone_two_milli || 0) / 60_000);
+    const zd = w.score?.zone_durations || {};
+    row.zone3Min += Math.round(((zd.zone_three_milli || 0) + (zd.zone_four_milli || 0) + (zd.zone_five_milli || 0)) / 60_000);
     const sport = String(w.sport_name || 'activity').toLowerCase();
     if (LIFTS.has(sport)) row.lifts += 1;
     const name = sport.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
